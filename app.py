@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """LogBot ЭТрН — веб-интерфейс (Streamlit)."""
-import sys, pathlib
+import sys, pathlib, io, zipfile
 import streamlit as st
 from sentence_transformers import SentenceTransformer
 
@@ -8,6 +8,7 @@ KB_DIR = pathlib.Path(__file__).parent
 if str(KB_DIR) not in sys.path:
     sys.path.insert(0, str(KB_DIR))
 from core.answering import Answerer
+from core.generator import Generator
 
 st.set_page_config(page_title="LogBot ЭТрН", page_icon="🚚", layout="wide")
 st.title("LogBot ЭТрН")
@@ -17,61 +18,97 @@ st.caption("Ассистент по электронным перевозочн�
 @st.cache_resource
 def load():
     model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
-    return Answerer(KB_DIR, model)
+    return Answerer(KB_DIR, model), Generator(KB_DIR / "kb")
 
-ans = load()
+ans, gen = load()
 
-st.subheader("1. Опишите ситуацию")
-q = st.text_area("Текст вопроса", height=100,
-                 placeholder="Например: перевезём груз на своей машине, доставка в договоре не выделена")
+tab_q, tab_g = st.tabs(["Вердикт по вопросу", "Собрать титулы Т1–Т4"])
 
-st.subheader("2. Комплект титулов (необязательно — для проверки красных флагов)")
-with st.expander("Титулы ЭТрН и флаги"):
-    n_titles = st.number_input("Сколько титулов?", min_value=0, max_value=5, value=0)
-    titles = []
-    for i in range(n_titles):
-        c1, c2, c3, c4 = st.columns([1, 2, 2, 2])
-        ttype = c1.selectbox(f"Тип {i+1}", ["T1", "T2", "T3"], key=f"t{i}")
-        mass = c2.number_input("Масса, кг", min_value=0.0, value=1000.0, key=f"m{i}")
-        sender = c3.text_input("Отправитель", value="ООО А", key=f"s{i}")
-        receiver = c4.text_input("Получатель", value="ООО Б", key=f"r{i}")
-        titles.append({"type": ttype, "mass_kg": float(mass),
-                       "sender": sender, "receiver": receiver})
+# ---------- вкладка 1: классификатор + валидатор ----------
+with tab_q:
+    q = st.text_area("Текст вопроса", height=100,
+                     placeholder="Например: перевезём груз на своей машине, доставка в договоре не выделена")
+    with st.expander("Титулы ЭТрН и флаги"):
+        n_titles = st.number_input("Сколько титулов?", min_value=0, max_value=5, value=0)
+        titles = []
+        for i in range(n_titles):
+            c1, c2, c3, c4 = st.columns([1, 2, 2, 2])
+            ttype = c1.selectbox(f"Тип {i+1}", ["T1", "T2", "T3"], key=f"t{i}")
+            mass = c2.number_input("Масса, кг", min_value=0.0, value=1000.0, key=f"m{i}")
+            sender = c3.text_input("Отправитель", value="ООО А", key=f"s{i}")
+            receiver = c4.text_input("Получатель", value="ООО Б", key=f"r{i}")
+            titles.append({"type": ttype, "mass_kg": float(mass),
+                           "sender": sender, "receiver": receiver})
+        TRISTATE = ["не проверять", "да", "нет"]
+        reg = st.selectbox("Перевозчик в реестре «ГосЛог»?", TRISTATE, 0)
+        sopka = st.selectbox("Сбой зафиксирован ГосСОПКА?", TRISTATE, 0)
+        net1855 = st.selectbox("Пункт в перечне 1855-р (нет интернета)?", TRISTATE, 0)
 
-    TRISTATE = ["не проверять", "да", "нет"]
-    reg = st.selectbox("Перевозчик в реестре «ГосЛог»?", TRISTATE, 0)
-    sopka = st.selectbox("Сбой зафиксирован ГосСОПКА?", TRISTATE, 0)
-    net1855 = st.selectbox("Пункт в перечне 1855-р (нет интернета)?", TRISTATE, 0)
+    def tri(v):
+        return None if v == "не проверять" else (v == "да")
 
-def tri(v):
-    return None if v == "не проверять" else (v == "да")
-
-if st.button("Получить вердикт", type="primary") and q.strip():
-    bundle = None
-    if titles or any(v != "не проверять" for v in (reg, sopka, net1855)):
-        bundle = {"titles": titles, "carrier_in_registry": tri(reg),
-                  "gos_sopka_fix": tri(sopka), "point_in_1855r": tri(net1855)}
-    r = ans.answer(q.strip(), bundle=bundle)
-
-    if r["status"] == "unsure":
-        st.warning(r["message"])
-        for question in r["questions"]:
-            st.markdown(f"- {question}")
-    else:
-        st.success(f"Сценарий: {r['name']} ({r['cls_id']})")
-        st.markdown("### Вердикт")
-        st.write(r["verdict"])
-        st.markdown("### Реквизиты норм")
-        for cit in r["citations"]:
-            st.markdown(f"- {cit}")
-        if r.get("flags"):
-            st.markdown("### Красные флаги")
-            for f in r["flags"]:
-                st.error(f"**{f['flag']}**: {f['text']}")
-                for cit in f["citations"]:
-                    st.markdown(f"  - {cit}")
+    if st.button("Получить вердикт", type="primary", key="btn_q") and q.strip():
+        bundle = None
+        if titles or any(v != "не проверять" for v in (reg, sopka, net1855)):
+            bundle = {"titles": titles, "carrier_in_registry": tri(reg),
+                      "gos_sopka_fix": tri(sopka), "point_in_1855r": tri(net1855)}
+        r = ans.answer(q.strip(), bundle=bundle)
+        if r["status"] == "unsure":
+            st.warning(r["message"])
+            for question in r["questions"]:
+                st.markdown(f"- {question}")
         else:
-            st.info("Красных флагов не выявлено.")
+            st.success(f"Сценарий: {r['name']} ({r['cls_id']})")
+            st.markdown("### Вердикт")
+            st.write(r["verdict"])
+            st.markdown("### Реквизиты норм")
+            for cit in r["citations"]:
+                st.markdown(f"- {cit}")
+            if r.get("flags"):
+                st.markdown("### Красные флаги")
+                for f in r["flags"]:
+                    st.error(f"**{f['flag']}**: {f['text']}")
+                    for cit in f["citations"]:
+                        st.markdown(f"  - {cit}")
+            else:
+                st.info("Красных флагов не выявлено.")
+
+# ---------- вкладка 2: генератор титулов ----------
+with tab_g:
+    st.caption("Скелет файлов обмена по приказу ФНС ЕД-7-26/1065@ (версия схемы 5.01). "
+               "Файлы предназначены для отладки и ознакомления со структурой; "
+               "подписание возможно только через аккредитованного оператора ИС ЭПД.")
+    c1, c2 = st.columns(2)
+    consignor = c1.text_input("Грузоотправитель", "ООО А")
+    consignee = c2.text_input("Грузополучатель", "ООО Б")
+    carrier = c1.text_input("Перевозчик", "Перевозчик ООО В")
+    vehicle = c2.text_input("Транспортное средство", "ГАЗель NEXT")
+    driver = c1.text_input("Водитель", "Иванов И.И.")
+    cargo = c2.text_input("Груз", "Паллеты с техникой, 12 мест")
+    c1, c2 = st.columns(2)
+    contract_num = c1.text_input("Договор, номер", "Д-17")
+    contract_date = c2.text_input("Договор, дата", "01.12.2026")
+    load_addr = c1.text_input("Адрес погрузки", "г. Владимир, ул. Промышленная 1")
+    unload_addr = c2.text_input("Адрес выгрузки", "г. Тула, ул. Складская 2")
+
+    if st.button("Собрать комплект", type="primary", key="btn_g"):
+        contract = {"num": contract_num, "date": contract_date}
+        fname, t1 = gen.make_t1(consignor, consignee, carrier, vehicle, driver,
+                                cargo, contract, load_addr, unload_addr)
+        t2 = gen.make_t2(fname, carrier, "погрузка без замечаний")
+        t3 = gen.make_t3(consignee, 12)
+        t4 = gen.make_t4(carrier, "2026-12-09 14:30")
+        st.success(f"Комплект собран. Имя файла обмена: {fname[:60]}…")
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            for name, root in [("T1", t1), ("T2", t2), ("T3", t3), ("T4", t4)]:
+                z.writestr(f"{fname}_{name}.xml", gen.to_xml(root))
+        st.download_button("Скачать комплект Т1–Т4 (zip)",
+                           data=buf.getvalue(),
+                           file_name=f"{fname}_komplekt.zip",
+                           mime="application/zip")
+        st.markdown("Опорная норма формата: приказ ФНС России от 09.12.2021 № ЕД-7-26/1065@ (версия схемы 5.01).")
 
 st.divider()
 st.caption("Ответы носят справочный характер и не являются юридической консультацией. "
