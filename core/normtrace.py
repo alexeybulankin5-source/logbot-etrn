@@ -37,7 +37,7 @@ class NormBase:
         if not n: return None
         d = on_date or datetime.date.today().isoformat()
         vf, vt = n.get("valid_from"), n.get("valid_to")
-        return (vf and d < vf) or (vt and d > vt)
+        return bool((vf and d < vf) or (vt and d > vt))
 
 def log_unknown_query(kb_dir, text):
     p = pathlib.Path(kb_dir) / "data" / "unknown_queries.txt"
