@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+cls_stats.json
+unknown_queries.txt
+*.log
+*.loca.lt*
+secrets.env
