@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """LogBot ЭТрН — веб-интерфейс (Streamlit)."""
-import sys, pathlib, io, zipfile
+import sys, pathlib, io, re, zipfile
 import streamlit as st
 from sentence_transformers import SentenceTransformer
 
@@ -91,24 +91,66 @@ with tab_g:
     load_addr = c1.text_input("Адрес погрузки", "г. Владимир, ул. Промышленная 1")
     unload_addr = c2.text_input("Адрес выгрузки", "г. Тула, ул. Складская 2")
 
-    if st.button("Собрать комплект", type="primary", key="btn_g"):
-        contract = {"num": contract_num, "date": contract_date}
-        fname, t1 = gen.make_t1(consignor, consignee, carrier, vehicle, driver,
-                                cargo, contract, load_addr, unload_addr)
-        t2 = gen.make_t2(fname, carrier, "погрузка без замечаний")
-        t3 = gen.make_t3(consignee, 12)
-        t4 = gen.make_t4(carrier, "2026-12-09 14:30")
-        st.success(f"Комплект собран. Имя файла обмена: {fname[:60]}…")
+    def _split_fio(s):
+    parts = (s or "").split()
+    if len(parts) >= 3: return {"surname": parts[0], "name": parts[1], "patronymic": " ".join(parts[2:])}
+    if len(parts) == 2: return {"surname": parts[0], "name": parts[1], "patronymic": ""}
+    return {"surname": s or "", "name": "", "patronymic": ""}
 
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w") as z:
-            for name, root in [("T1", t1), ("T2", t2), ("T3", t3), ("T4", t4)]:
-                z.writestr(f"{fname}_{name}.xml", gen.to_xml(root))
-        st.download_button("Скачать комплект Т1–Т4 (zip)",
-                           data=buf.getvalue(),
-                           file_name=f"{fname}_komplekt.zip",
-                           mime="application/zip")
-        st.markdown("Опорная норма формата: приказ ФНС России от 09.12.2021 № ЕД-7-26/1065@ (версия схемы 5.01).")
+def _split_cargo(s):
+    m = re.search(r"(\d+)\s*(?:мест|паллет)", s or "")
+    return {"name": (s or "").split(",")[0].strip() or "Груз",
+            "state": "Исправно", "packing": "Паллеты",
+            "places": m.group(1) if m else "1", "brutto": "1000"}
+
+def _parse_addr(s):
+    city = (s or "").split(",")[0].replace("г.", "").strip() or "Город"
+    street, house = "", ""
+    for part in (s or "").split(",")[1:]:
+        part = part.strip()
+        if "ул." in part: street = part.replace("ул.", "").strip()
+        elif part.split()[0:1] and part.split()[0].isdigit(): house = part.strip()
+    return {"index": "000000", "region": "77", "city": city, "street": street or "Неизвестная", "house": house or "1"}
+
+if st.button("Собрать комплект", type="primary", key="btn_g"):
+    drv = _split_fio(driver)
+    form = {
+        "tn_num": contract_num, "tn_date": contract_date,
+        "order_num": contract_num, "order_date": contract_date,
+        "go": {"name": consignor, "inn": "0000000000", "kpp": "000000000"},
+        "gp": {"name": consignee, "inn": "0000000000", "kpp": "000000000"},
+        "carrier": {"name": carrier, "inn": "0000000000", "kpp": "000000000"},
+        "driver": {**drv, "vu_num": "0000000000", "vu_series": "0000", "vu_date": "01.01.2026"},
+        "signatory": {**drv, "status": "1"},
+        "cargo": _split_cargo(cargo),
+        "vehicle": {"reg": "А000АА00", "own_type": "1", "type": "Фургон",
+                    "brand": vehicle, "capacity": "1500", "capacity_pax": "10"},
+        "addr_delivery": _parse_addr(unload_addr),
+        "addr_loading": _parse_addr(load_addr),
+        "loading_note": "Погрузка силами и средствами грузоотправителя",
+        "phones": ["", "", "", ""],
+    }
+    try:
+        t1 = gen.make_t1_form(form, date=None)
+        fname = t1.get("ИдФайл", "ON_TRNACLGROT_LOGBOT")
+        t2 = gen.make_t2(fname, carrier, "погрузка без замечаний", form=form)
+        t3 = gen.make_t3(consignee, int(form["cargo"]["places"]), form=form)
+        t4 = gen.make_t4(carrier, "", form=form)
+    except Exception as ex:
+        st.error(f"Сборка не удалась: {ex}")
+        st.stop()
+    st.success(f"Комплект собран. Имя файла обмена: {fname[:60]}…")
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, root in [("T1", t1), ("T2", t2), ("T3", t3), ("T4", t4)]:
+            z.writestr(f"{fname}_{name}.xml", gen.to_xml(root))
+    st.download_button("Скачать комплект Т1–Т4 (zip)",
+                       data=buf.getvalue(),
+                       file_name=f"{fname}_komplekt.zip",
+                       mime="application/zip")
+    st.markdown("Опорная норма формата: приказ ФНС России от 09.12.2021 № ЕД-7-26/1065@ (версия схемы 5.01).")
+
 
 st.divider()
 st.caption("Ответы носят справочный характер и не являются юридической консультацией. "

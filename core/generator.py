@@ -412,7 +412,10 @@ class Generator:
         fname = FNAME[:-4] if isinstance(FNAME, str) and FNAME.endswith(".xml") else str(FNAME or "")
         return fname, doc
 
-    def make_t2(self, fname, carrier, note=""):
+    def make_t1_form(self, form=None, date=None):
+        return make_t1_form(form, date=date)
+
+    def make_t2(self, fname, carrier, note="", form=None):
         try:
             doc = _build_titul(SCHEMA_FILES["t2"], fname,
                                fact="Транспортная накладная, информация перевозчика о приеме груза")
@@ -422,9 +425,12 @@ class Generator:
             _set1(doc, "Документ", "ВрИнфПрвПрием", d.strftime("%H:%M:%S"))
             _set1(doc, "СодИнфПрвПрием", "УИД_ТрН", str(_u.uuid4()))
             _set1(doc, "СодИнфПрвПрием", "СодОпер", "1")
-            _set1(doc, "ФИО", "Фамилия", "Смирнов")
-            _set1(doc, "ФИО", "Имя", "Олег")
-            _set1(doc, "ФИО", "Отчество", "Олегович")
+            drv = (form or {}).get("driver") or {}
+            sign = (form or {}).get("signatory") or {}
+            _set1(doc, "СвЮЛУч", "НаимОрг", (form or {}).get("carrier", {}).get("name", carrier))
+            _set1(doc, "ФИО", "Фамилия", sign.get("surname") or drv.get("surname") or "Смирнов")
+            _set1(doc, "ФИО", "Имя", sign.get("name") or drv.get("name") or "Олег")
+            _set1(doc, "ФИО", "Отчество", sign.get("patronymic") or drv.get("patronymic") or "Олегович")
             for nm in ("ОтметПрвПрием", "ИнфПол"):
                 if note and _text_simple_ok(nm, note):
                     list(doc.iter(nm))[0].text = note
@@ -433,7 +439,7 @@ class Generator:
         finally:
             _restore_indexes()
 
-    def make_t3(self, consignee, places=0):
+    def make_t3(self, consignee, places=0, form=None):
         try:
             doc = _build_titul(SCHEMA_FILES["t3"], "ON_TRNACLGRPO_LOGBOT",
                                fact="Транспортная накладная, информация грузополучателя")
@@ -442,14 +448,16 @@ class Generator:
             _set1(doc, "Документ", "ВрИнфГП", d.strftime("%H:%M:%S"))
             _set1(doc, "Документ", "НаимЭконСубСост", consignee)
             _set1(doc, "СодИнфГП", "УИД_ТрН", str(uuid.uuid4()))
-            _set1(doc, "ФИО", "Фамилия", "Кузнецов")
-            _set1(doc, "ФИО", "Имя", "Павел")
-            _set1(doc, "ФИО", "Отчество", "Павлович")
+            sign = (form or {}).get("signatory") or {}
+            _set1(doc, "СвЮЛУч", "НаимОрг", consignee)
+            _set1(doc, "ФИО", "Фамилия", sign.get("surname") or "Кузнецов")
+            _set1(doc, "ФИО", "Имя", sign.get("name") or "Павел")
+            _set1(doc, "ФИО", "Отчество", sign.get("patronymic") or "Павлович")
             return doc
         finally:
             _restore_indexes()
 
-    def make_t4(self, carrier, dt_str=""):
+    def make_t4(self, carrier, dt_str="", form=None):
         try:
             doc = _build_titul(SCHEMA_FILES["t4"], "ON_TRNACLPVYN_LOGBOT",
                                fact="Транспортная накладная, информация перевозчика о выдаче груза")
@@ -461,9 +469,12 @@ class Generator:
             _set1(doc, "Документ", "ВрИнфПрвВыд", time_s)
             _set1(doc, "СодПрвВыд", "УИД_ТрН", str(uuid.uuid4()))
             _set1(doc, "СодПрвВыд", "СодОпер", "1")
-            _set1(doc, "ФИО", "Фамилия", "Смирнов")
-            _set1(doc, "ФИО", "Имя", "Олег")
-            _set1(doc, "ФИО", "Отчество", "Олегович")
+            drv = (form or {}).get("driver") or {}
+            sign = (form or {}).get("signatory") or {}
+            _set1(doc, "СвЮЛУч", "НаимОрг", (form or {}).get("carrier", {}).get("name", carrier))
+            _set1(doc, "ФИО", "Фамилия", sign.get("surname") or drv.get("surname") or "Смирнов")
+            _set1(doc, "ФИО", "Имя", sign.get("name") or drv.get("name") or "Олег")
+            _set1(doc, "ФИО", "Отчество", sign.get("patronymic") or drv.get("patronymic") or "Олегович")
             return doc
         finally:
             _restore_indexes()
