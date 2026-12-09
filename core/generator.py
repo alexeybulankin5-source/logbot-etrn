@@ -281,3 +281,26 @@ def to_xml(doc):
 def filename(*a, **kw):
     return kw.get("date") and f"ON_TRNACLGROT_{kw['date'].strftime('%d%m%Y')}_LOGBOT.xml" \
            or "ON_TRNACLGROT_LOGBOT.xml"
+
+class Generator:
+    """Обратно-совместимая заглушка для app.py.
+    Настоящая генерация Т1 — через функции make_t1 / to_xml / validate_t1."""
+    def __init__(self, *args, **kwargs):
+        self._args = args
+        self._kwargs = kwargs
+
+    def filename(self, *args, **kwargs):
+        import datetime as _dt
+        d = kwargs.get("date")
+        base = "ON_TRNACLGROT"
+        if d is not None:
+            try:
+                base += "_" + d.strftime("%d%m%Y")
+            except Exception:
+                pass
+        return base + "_LOGBOT.xml"
+
+    def __getattr__(self, name):
+        raise AttributeError(
+            f"Generator: метод '{name}' ещё не подключён к новой схемной генерации "
+            "(make_t1 / to_xml / validate_t1) — сообщите traceback из Streamlit")
