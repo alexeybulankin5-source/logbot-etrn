@@ -74,24 +74,8 @@ with tab_q:
                 st.info("Красных флагов не выявлено.")
 
 # ---------- вкладка 2: генератор титулов ----------
-with tab_g:
-    st.caption("Скелет файлов обмена по приказу ФНС ЕД-7-26/1065@ (версия схемы 5.01). "
-               "Файлы предназначены для отладки и ознакомления со структурой; "
-               "подписание возможно только через аккредитованного оператора ИС ЭПД.")
-    c1, c2 = st.columns(2)
-    consignor = c1.text_input("Грузоотправитель", "ООО А")
-    consignee = c2.text_input("Грузополучатель", "ООО Б")
-    carrier = c1.text_input("Перевозчик", "Перевозчик ООО В")
-    vehicle = c2.text_input("Транспортное средство", "ГАЗель NEXT")
-    driver = c1.text_input("Водитель", "Иванов И.И.")
-    cargo = c2.text_input("Груз", "Паллеты с техникой, 12 мест")
-    c1, c2 = st.columns(2)
-    contract_num = c1.text_input("Договор, номер", "Д-17")
-    contract_date = c2.text_input("Договор, дата", "01.12.2026")
-    load_addr = c1.text_input("Адрес погрузки", "г. Владимир, ул. Промышленная 1")
-    unload_addr = c2.text_input("Адрес выгрузки", "г. Тула, ул. Складская 2")
 
-    def _split_fio(s):
+def _split_fio(s):
     parts = (s or "").split()
     if len(parts) >= 3: return {"surname": parts[0], "name": parts[1], "patronymic": " ".join(parts[2:])}
     if len(parts) == 2: return {"surname": parts[0], "name": parts[1], "patronymic": ""}
@@ -109,48 +93,64 @@ def _parse_addr(s):
     for part in (s or "").split(",")[1:]:
         part = part.strip()
         if "ул." in part: street = part.replace("ул.", "").strip()
-        elif part.split()[0:1] and part.split()[0].isdigit(): house = part.strip()
+        elif part.split()[:1] and part.split()[0].isdigit(): house = part.strip()
     return {"index": "000000", "region": "77", "city": city, "street": street or "Неизвестная", "house": house or "1"}
 
-if st.button("Собрать комплект", type="primary", key="btn_g"):
-    drv = _split_fio(driver)
-    form = {
-        "tn_num": contract_num, "tn_date": contract_date,
-        "order_num": contract_num, "order_date": contract_date,
-        "go": {"name": consignor, "inn": "0000000000", "kpp": "000000000"},
-        "gp": {"name": consignee, "inn": "0000000000", "kpp": "000000000"},
-        "carrier": {"name": carrier, "inn": "0000000000", "kpp": "000000000"},
-        "driver": {**drv, "vu_num": "0000000000", "vu_series": "0000", "vu_date": "01.01.2026"},
-        "signatory": {**drv, "status": "1"},
-        "cargo": _split_cargo(cargo),
-        "vehicle": {"reg": "А000АА00", "own_type": "1", "type": "Фургон",
-                    "brand": vehicle, "capacity": "1500", "capacity_pax": "10"},
-        "addr_delivery": _parse_addr(unload_addr),
-        "addr_loading": _parse_addr(load_addr),
-        "loading_note": "Погрузка силами и средствами грузоотправителя",
-        "phones": ["", "", "", ""],
-    }
-    try:
-        t1 = gen.make_t1_form(form, date=None)
-        fname = t1.get("ИдФайл", "ON_TRNACLGROT_LOGBOT")
-        t2 = gen.make_t2(fname, carrier, "погрузка без замечаний", form=form)
-        t3 = gen.make_t3(consignee, int(form["cargo"]["places"]), form=form)
-        t4 = gen.make_t4(carrier, "", form=form)
-    except Exception as ex:
-        st.error(f"Сборка не удалась: {ex}")
-        st.stop()
-    st.success(f"Комплект собран. Имя файла обмена: {fname[:60]}…")
+with tab_g:
+    st.caption("Скелет файлов обмена по приказу ФНС ЕД-7-26/1065@ (версия схемы 5.01). "
+               "Файлы предназначены для отладки и ознакомления со структурой; "
+               "подписание возможно только через аккредитованного оператора ИС ЭПД.")
+    c1, c2 = st.columns(2)
+    consignor = c1.text_input("Грузоотправитель", "ООО А")
+    consignee = c2.text_input("Грузополучатель", "ООО Б")
+    carrier = c1.text_input("Перевозчик", "Перевозчик ООО В")
+    vehicle = c2.text_input("Транспортное средство", "ГАЗель NEXT")
+    driver = c1.text_input("Водитель", "Иванов И.И.")
+    cargo = c2.text_input("Груз", "Паллеты с техникой, 12 мест")
+    c1, c2 = st.columns(2)
+    contract_num = c1.text_input("Договор, номер", "Д-17")
+    contract_date = c2.text_input("Договор, дата", "01.12.2026")
+    load_addr = c1.text_input("Адрес погрузки", "г. Владимир, ул. Промышленная 1")
+    unload_addr = c2.text_input("Адрес выгрузки", "г. Тула, ул. Складская 2")
 
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        for name, root in [("T1", t1), ("T2", t2), ("T3", t3), ("T4", t4)]:
-            z.writestr(f"{fname}_{name}.xml", gen.to_xml(root))
-    st.download_button("Скачать комплект Т1–Т4 (zip)",
-                       data=buf.getvalue(),
-                       file_name=f"{fname}_komplekt.zip",
-                       mime="application/zip")
-    st.markdown("Опорная норма формата: приказ ФНС России от 09.12.2021 № ЕД-7-26/1065@ (версия схемы 5.01).")
+    if st.button("Собрать комплект", type="primary", key="btn_g"):
+        drv = _split_fio(driver)
+        form = {
+            "tn_num": contract_num, "tn_date": contract_date,
+            "order_num": contract_num, "order_date": contract_date,
+            "go": {"name": consignor, "inn": "0000000000", "kpp": "000000000"},
+            "gp": {"name": consignee, "inn": "0000000000", "kpp": "000000000"},
+            "carrier": {"name": carrier, "inn": "0000000000", "kpp": "000000000"},
+            "driver": {**drv, "vu_num": "0000000000", "vu_series": "0000", "vu_date": "01.01.2026"},
+            "signatory": {**drv, "status": "1"},
+            "cargo": _split_cargo(cargo),
+            "vehicle": {"reg": "А000АА00", "own_type": "1", "type": "Фургон",
+                        "brand": vehicle, "capacity": "1500", "capacity_pax": "10"},
+            "addr_delivery": _parse_addr(unload_addr),
+            "addr_loading": _parse_addr(load_addr),
+            "loading_note": "Погрузка силами и средствами грузоотправителя",
+            "phones": ["", "", "", ""],
+        }
+        try:
+            t1 = gen.make_t1_form(form, date=None)
+            fname = t1.get("ИдФайл", "ON_TRNACLGROT_LOGBOT")
+            t2 = gen.make_t2(fname, carrier, "погрузка без замечаний", form=form)
+            t3 = gen.make_t3(consignee, int(form["cargo"]["places"]), form=form)
+            t4 = gen.make_t4(carrier, "", form=form)
+        except Exception as ex:
+            st.error(f"Сборка не удалась: {ex}")
+            st.stop()
+        st.success(f"Комплект собран. Имя файла обмена: {fname[:60]}…")
 
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            for name, root in [("T1", t1), ("T2", t2), ("T3", t3), ("T4", t4)]:
+                z.writestr(f"{fname}_{name}.xml", gen.to_xml(root))
+        st.download_button("Скачать комплект Т1–Т4 (zip)",
+                           data=buf.getvalue(),
+                           file_name=f"{fname}_komplekt.zip",
+                           mime="application/zip")
+        st.markdown("Опорная норма формата: приказ ФНС России от 09.12.2021 № ЕД-7-26/1065@ (версия схемы 5.01).")
 
 st.divider()
 st.caption("Ответы носят справочный характер и не являются юридической консультацией. "
