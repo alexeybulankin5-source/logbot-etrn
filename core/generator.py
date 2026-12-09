@@ -166,16 +166,28 @@ def value_for(a):
     if "Вр" in local or "Вр" in nm: return "12:30:00"
     return "PLACEHOLDER"
 
+CHOICE_MAP = {"ИдСв": "СвЮЛУч"}
+
+
 def build_particle(p, parent, depth, stats, opt=False):
     if stats["n"] >= 8000 or depth > 40: return
     if p.tag == Q("choice"):
         if opt or p.get("minOccurs") == "0": return
-        first, first_opt = next(flatten(p), (None, True))
-        if first is not None:
-            build_particle(first, parent, depth, stats, first_opt)
+        want = CHOICE_MAP.get(etree.QName(parent).localname)
+        picked, picked_opt = None, True
+        for cand, copt in flatten(p):
+            nm = cand.get("name") or (etree.QName(cand.get("ref")).localname if cand.get("ref") else "?")
+            if want is not None and nm == want:
+                picked, picked_opt = cand, copt
+                break
+            if picked is None:
+                picked, picked_opt = cand, copt
+        if picked is not None:
+            build_particle(picked, parent, depth, stats, picked_opt)
         return
     if opt or p.get("minOccurs") == "0": return
     build_element(p, parent, depth, stats)
+
 
 def fill_attrs(el, tel):
     seen = set()
