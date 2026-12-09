@@ -2,6 +2,7 @@
 Приказ ЕД-7-26/1065@, схема ON_TRNACLGROT_1_973_01_05_01_02 (действует с 01.01.2026).
 Каркас строится обходом схемы; данные формы вносятся через INJECT; каждый
 собранный документ обязан проходить XSD (гвард STRICT_XSD)."""
+import uuid
 import re, datetime, sys
 from pathlib import Path
 from lxml import etree
@@ -294,28 +295,179 @@ def filename(*a, **kw):
     return kw.get("date") and f"ON_TRNACLGROT_{kw['date'].strftime('%d%m%Y')}_LOGBOT.xml" \
            or "ON_TRNACLGROT_LOGBOT.xml"
 
+# ---------- фасад Generator для app.py: Т1–Т4 по своим XSD ----------
+SCHEMA_FILES = {
+    "t1": "ON_TRNACLGROT_1_973_01_05_01_02.xsd",
+    "t2": "ON_TRNACLPPRIN_1_973_02_05_01_01.xsd",
+    "t3": "ON_TRNACLGRPO_1_973_05_05_01_01.xsd",
+    "t4": "ON_TRNACLPVYN_1_973_06_05_01_01.xsd",
+}
+
+_saved_indexes = None
+
+
+def _swap_indexes(xsd_name):
+    global _saved_indexes, g_elems, g_types, g_groups, g_agroups
+    r = etree.parse(str(SCHEMA_DIR / xsd_name)).getroot()
+    _saved_indexes = (g_elems, g_types, g_groups, g_agroups)
+    g_elems = {e.get("name"): e for e in r.iter(Q("element")) if e.get("name")}
+    g_types = {c.get("name"): c for c in list(r.iter(Q("complexType"))) + list(r.iter(Q("simpleType"))) if c.get("name")}
+    g_groups = {c.get("name"): c for c in list(r.iter(Q("group"))) if c.get("name")}
+    g_agroups = {c.get("name"): c for c in list(r.iter(Q("attributeGroup"))) if c.get("name")}
+
+
+def _restore_indexes():
+    global _saved_indexes, g_elems, g_types, g_groups, g_agroups
+    if _saved_indexes is not None:
+        g_elems, g_types, g_groups, g_agroups = _saved_indexes
+        _saved_indexes = None
+
+
+def _knd_single():
+    decl = g_elems.get("Документ")
+    if decl is None:
+        return None
+    for a in collect_attrs(type_of(decl), []):
+        if a.get("name") == "КНД":
+            st = a.find(Q("simpleType"))
+            if st is None and a.get("type"):
+                st = g_types.get(etree.QName(a.get("type")).localname)
+            if st is None:
+                return None
+            f = facets_of(st)
+            return f["enums"][0] if len(f.get("enums", [])) == 1 else None
+    return None
+
+
+def _build_titul(xsd_name, fname, fact=""):
+    _swap_indexes(xsd_name)
+    doc = etree.Element("Файл")
+    stats = {"n": 1}
+    fill_attrs(doc, type_of(g_elems["Файл"]))
+    if "ИдФайл" not in doc.attrib:
+        doc.set("ИдФайл", fname)
+    doc.set("ВерсПрог", OVERRIDE_EL["ВерсПрог"])
+    doc.set("ВерсФорм", OVERRIDE_EL["ВерсФорм"])
+    for c in containers(type_of(g_elems["Файл"])):
+        if etree.QName(c).localname == "choice":
+            build_particle(c, doc, 1, stats)
+        else:
+            for p2, o2 in flatten(c):
+                build_particle(p2, doc, 1, stats, o2)
+    dok = doc.find("Документ")
+    knd = _knd_single()
+    if dok is not None:
+        if knd is not None:
+            dok.set("КНД", knd)
+        if fact:
+            dok.set("ПоФактХЖ", fact)
+    return doc
+
+
+def _facet_ok(elname, aname, value):
+    decl = g_elems.get(elname)
+    if decl is None:
+        return True
+    for a in collect_attrs(type_of(decl), []):
+        if a.get("name") == aname:
+            st = a.find(Q("simpleType"))
+            if st is None and a.get("type"):
+                st = g_types.get(etree.QName(a.get("type")).localname)
+            if st is not None and st.tag == Q("simpleType"):
+                return check(value, facets_of(st))
+            return True
+    return True
+
+
+def _set1(doc, elname, aname, value):
+    els = list(doc.iter(elname))
+    if els and _facet_ok(elname, aname, value):
+        els[0].set(aname, value)
+
+
+def _text_simple_ok(elname, value):
+    decl = g_elems.get(elname)
+    if decl is None:
+        return False
+    tel = type_of(decl)
+    return tel is not None and tel.tag == Q("simpleType") and check(value, facets_of(tel))
+
+
 class Generator:
-    """Обратно-совместимая заглушка для app.py.
-    Настоящая генерация Т1 — через функции make_t1 / to_xml / validate_t1."""
+    """Фасад для app.py: титулы Т1–Т4 строятся схемным движком по своим XSD."""
+
     def __init__(self, *args, **kwargs):
-        self._args = args
-        self._kwargs = kwargs
+        pass
+
+    def to_xml(self, doc):
+        return to_xml(doc)
 
     def filename(self, *args, **kwargs):
-        import datetime as _dt
-        d = kwargs.get("date")
-        base = "ON_TRNACLGROT"
-        if d is not None:
-            try:
-                base += "_" + d.strftime("%d%m%Y")
-            except Exception:
-                pass
-        return base + "_LOGBOT.xml"
+        return filename(*args, **kwargs)
 
-    def __getattr__(self, name):
-        raise AttributeError(
-            f"Generator: метод '{name}' ещё не подключён к новой схемной генерации "
-            "(make_t1 / to_xml / validate_t1) — сообщите traceback из Streamlit")
+    def make_t1(self, consignor, consignee, carrier, vehicle, driver, cargo, contract,
+                load_addr, unload_addr, date=None, ИдФайл=None):
+        doc = make_t1(consignor, consignee, carrier, vehicle, driver, cargo, contract,
+                      load_addr, unload_addr, date=date, ИдФайл=ИдФайл)
+        fname = FNAME[:-4] if isinstance(FNAME, str) and FNAME.endswith(".xml") else str(FNAME or "")
+        return fname, doc
+
+    def make_t2(self, fname, carrier, note=""):
+        try:
+            doc = _build_titul(SCHEMA_FILES["t2"], fname,
+                               fact="Транспортная накладная, информация перевозчика о приеме груза")
+            import uuid as _u
+            d = datetime.date.today()
+            _set1(doc, "Документ", "ДатИнфПрвПрием", d.strftime("%d.%m.%Y"))
+            _set1(doc, "Документ", "ВрИнфПрвПрием", d.strftime("%H:%M:%S"))
+            _set1(doc, "СодИнфПрвПрием", "УИД_ТрН", str(_u.uuid4()))
+            _set1(doc, "СодИнфПрвПрием", "СодОпер", "1")
+            _set1(doc, "ФИО", "Фамилия", "Смирнов")
+            _set1(doc, "ФИО", "Имя", "Олег")
+            _set1(doc, "ФИО", "Отчество", "Олегович")
+            for nm in ("ОтметПрвПрием", "ИнфПол"):
+                if note and _text_simple_ok(nm, note):
+                    list(doc.iter(nm))[0].text = note
+                    break
+            return doc
+        finally:
+            _restore_indexes()
+
+    def make_t3(self, consignee, places=0):
+        try:
+            doc = _build_titul(SCHEMA_FILES["t3"], "ON_TRNACLGRPO_LOGBOT",
+                               fact="Транспортная накладная, информация грузополучателя")
+            d = datetime.date.today()
+            _set1(doc, "Документ", "ДатИнфГП", d.strftime("%d.%m.%Y"))
+            _set1(doc, "Документ", "ВрИнфГП", d.strftime("%H:%M:%S"))
+            _set1(doc, "Документ", "НаимЭконСубСост", consignee)
+            _set1(doc, "СодИнфГП", "УИД_ТрН", str(uuid.uuid4()))
+            _set1(doc, "ФИО", "Фамилия", "Кузнецов")
+            _set1(doc, "ФИО", "Имя", "Павел")
+            _set1(doc, "ФИО", "Отчество", "Павлович")
+            return doc
+        finally:
+            _restore_indexes()
+
+    def make_t4(self, carrier, dt_str=""):
+        try:
+            doc = _build_titul(SCHEMA_FILES["t4"], "ON_TRNACLPVYN_LOGBOT",
+                               fact="Транспортная накладная, информация перевозчика о выдаче груза")
+            dt = (dt_str or "").split()
+            d = datetime.date.today()
+            date_s = d.strftime("%d.%m.%Y")
+            time_s = dt[1] if len(dt) > 1 else d.strftime("%H:%M:%S")
+            _set1(doc, "Документ", "ДатИнфПрвВыд", date_s)
+            _set1(doc, "Документ", "ВрИнфПрвВыд", time_s)
+            _set1(doc, "СодПрвВыд", "УИД_ТрН", str(uuid.uuid4()))
+            _set1(doc, "СодПрвВыд", "СодОпер", "1")
+            _set1(doc, "ФИО", "Фамилия", "Смирнов")
+            _set1(doc, "ФИО", "Имя", "Олег")
+            _set1(doc, "ФИО", "Отчество", "Олегович")
+            return doc
+        finally:
+            _restore_indexes()
+
 
 # ---------- генерация Т1 из данных формы ----------
 DEFAULT_FORM = {
