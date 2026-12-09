@@ -316,3 +316,124 @@ class Generator:
         raise AttributeError(
             f"Generator: метод '{name}' ещё не подключён к новой схемной генерации "
             "(make_t1 / to_xml / validate_t1) — сообщите traceback из Streamlit")
+
+# ---------- генерация Т1 из данных формы ----------
+DEFAULT_FORM = {
+    "file_id": "ON_TRNACLGROT_LOGBOT",
+    "tn_num": "Д-17", "tn_date": "01.12.2026",
+    "order_num": "З-2026-001", "order_date": "01.12.2026",
+    "go": {"name": "ООО «Прогресс»", "inn": "3327100001", "kpp": "332701001"},
+    "gp": {"name": "ООО «Туластрой»", "inn": "7130000002", "kpp": "713001001"},
+    "carrier": {"name": "ООО «ТрансЛогистик»", "inn": "5010000003", "kpp": "501001001"},
+    "driver": {"surname": "Сидоров", "name": "Сидор", "patronymic": "Сидорович",
+               "vu_num": "9912345678", "vu_series": "9904", "vu_date": "15.03.2020"},
+    "signatory": {"surname": "Иванов", "name": "Иван", "patronymic": "Иванович", "status": "1"},
+    "cargo": {"name": "Паллеты с техникой", "state": "Исправно", "packing": "Паллеты",
+              "places": "12", "brutto": "8400"},
+    "vehicle": {"reg": "А123ВС33", "own_type": "1", "type": "Фургон",
+                "brand": "ГАЗель NEXT", "capacity": "1500", "capacity_pax": "10"},
+    "addr_delivery": {"index": "300000", "region": "71", "city": "Тула",
+                      "street": "Складская", "house": "2"},
+    "addr_loading": {"index": "600000", "region": "33", "city": "Владимир",
+                     "street": "Промышленная", "house": "1"},
+    "loading_note": "Погрузка силами и средствами грузоотправителя",
+    "phones": ["8-800-100-20-30", "8-900-200-30-40", "8-900-300-40-50", "8-900-400-50-60"],
+}
+
+
+def _apply(doc, pairs, text_pairs=()):
+    """Применяет пары (элемент, номер вхождения, атрибут, значение) к дереву."""
+    for elname, occ, aname, val in pairs:
+        n = 0
+        for el in doc.iter(elname):
+            if n == occ:
+                el.set(aname, val); break
+            n += 1
+        else:
+            raise ValueError(f"элемент {elname}[{occ}] не найден — проверьте CHOICE_MAP/структуру")
+    for elname, occ, val in text_pairs:
+        n = 0
+        for el in doc.iter(elname):
+            if n == occ:
+                el.text = val; break
+            n += 1
+        else:
+            raise ValueError(f"элемент {elname}[{occ}] не найден")
+    return doc
+
+
+def _form_pairs(f, doc_date):
+    p = [
+        ("Файл", 0, "ИдФайл", f["file_id"]),
+        ("Документ", 0, "ДатИнфГО", doc_date),
+        ("СодИнфГО", 0, "СодОпер", "1"),
+        ("СодИнфГО", 0, "НомерТрН", f["tn_num"]),
+        ("СодИнфГО", 0, "ДатаТрН", f["tn_date"]),
+        ("СодИнфГО", 0, "НомЗак", f["order_num"]),
+        ("СодИнфГО", 0, "ДатаЗак", f["order_date"]),
+        ("СвЮЛУч", 0, "НаимОрг", f["go"]["name"]),
+        ("СвЮЛУч", 0, "ИННЮЛ", f["go"]["inn"]),
+        ("СвЮЛУч", 0, "КПП", f["go"]["kpp"]),
+        ("СвЮЛУч", 1, "НаимОрг", f["gp"]["name"]),
+        ("СвЮЛУч", 1, "ИННЮЛ", f["gp"]["inn"]),
+        ("СвЮЛУч", 1, "КПП", f["gp"]["kpp"]),
+        ("СвЮЛУч", 2, "НаимОрг", f["carrier"]["name"]),
+        ("СвЮЛУч", 2, "ИННЮЛ", f["carrier"]["inn"]),
+        ("СвЮЛУч", 2, "КПП", f["carrier"]["kpp"]),
+        ("СвВодит", 0, "НомВУ", f["driver"]["vu_num"]),
+        ("СвВодит", 0, "СерВУ", f["driver"]["vu_series"]),
+        ("СвВодит", 0, "ДатаВыдВУ", f["driver"]["vu_date"]),
+        ("ФИО", 0, "Фамилия", f["driver"]["surname"]),
+        ("ФИО", 0, "Имя", f["driver"]["name"]),
+        ("ФИО", 0, "Отчество", f["driver"]["patronymic"]),
+        ("ОпГруз", 0, "НаимГруз", f["cargo"]["name"]),
+        ("ОпГруз", 0, "СостГруз", f["cargo"]["state"]),
+        ("ОпГруз", 0, "СпУпак", f["cargo"]["packing"]),
+        ("ОпГруз", 0, "КолМестГр", f["cargo"]["places"]),
+        ("ПлМасГруз", 0, "МасБрутЗнач", f["cargo"]["brutto"]),
+        ("СвПогруз", 0, "МасБрутОтгр", f["cargo"]["brutto"]),
+        ("СвПогруз", 0, "КолМестПрием", f["cargo"]["places"]),
+        ("ТС", 0, "РегНомер", f["vehicle"]["reg"]),
+        ("ТС", 0, "ТипВлад", f["vehicle"]["own_type"]),
+        ("ПарТС", 0, "Тип", f["vehicle"]["type"]),
+        ("ПарТС", 0, "Марка", f["vehicle"]["brand"]),
+        ("ПарТС", 0, "Грузопод", f["vehicle"]["capacity"]),
+        ("ПарТС", 0, "Вместим", f["vehicle"]["capacity_pax"]),
+        ("Подписант", 0, "СтатПодп", f["signatory"]["status"]),
+        ("ФИО", 1, "Фамилия", f["signatory"]["surname"]),
+        ("ФИО", 1, "Имя", f["signatory"]["name"]),
+        ("ФИО", 1, "Отчество", f["signatory"]["patronymic"]),
+        ("АдресРФ", 0, "Индекс", f["addr_delivery"]["index"]),
+        ("АдресРФ", 0, "КодРегион", f["addr_delivery"]["region"]),
+        ("АдресРФ", 0, "Город", f["addr_delivery"]["city"]),
+        ("АдресРФ", 0, "Улица", f["addr_delivery"]["street"]),
+        ("АдресРФ", 0, "Дом", f["addr_delivery"]["house"]),
+        ("АдресРФ", 1, "Индекс", f["addr_loading"]["index"]),
+        ("АдресРФ", 1, "КодРегион", f["addr_loading"]["region"]),
+        ("АдресРФ", 1, "Город", f["addr_loading"]["city"]),
+        ("АдресРФ", 1, "Улица", f["addr_loading"]["street"]),
+        ("АдресРФ", 1, "Дом", f["addr_loading"]["house"]),
+        ("УказГО", 0, "УкНормПрвз", f["loading_note"]),
+    ]
+    t = [("Тлф", i, ph) for i, ph in enumerate(f["phones"])]
+    return p, t
+
+
+def make_t1_form(form=None, date=None):
+    """Собирает Т1 целиком из словаря формы (см. DEFAULT_FORM)."""
+    f = dict(DEFAULT_FORM)
+    if form:
+        f.update(form)
+    d = date or datetime.date.today()
+    doc_date = d.strftime("%d.%m.%Y")
+    drv = f["driver"]
+    who = f'{drv["surname"]} {drv["name"][0]}.{drv["patronymic"][0]}.'
+    doc = make_t1(f["go"]["name"], f["gp"]["name"], f["carrier"]["name"],
+                  f["vehicle"]["brand"], who,
+                  f'{f["cargo"]["name"]}, {f["cargo"]["places"]} мест',
+                  {"num": f["tn_num"], "date": f["tn_date"]},
+                  f'{f["addr_loading"]["city"]}, ул. {f["addr_loading"]["street"]} {f["addr_loading"]["house"]}',
+                  f'{f["addr_delivery"]["city"]}, ул. {f["addr_delivery"]["street"]} {f["addr_delivery"]["house"]}',
+                  date=d)
+    pairs, tpairs = _form_pairs(f, doc_date)
+    return _apply(doc, pairs, tpairs)
