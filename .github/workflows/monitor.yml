@@ -1,0 +1,37 @@
+name: norm-monitor
+on:
+  schedule:
+    - cron: "0 6 * * *"   # ежедневно 09:00 МСК
+  workflow_dispatch: {}
+permissions:
+  contents: write
+  issues: write
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python tools/monitor_norms.py
+      - name: Обновить состояние мониторинга в репозитории
+        run: |
+          git config user.name "norm-bot"
+          git config user.email "norm-bot@users.noreply.github.com"
+          git add kb/monitor_state.json kb/change_queue.json kb/monitor_alert.flag || true
+          git diff --cached --quiet || git commit -m "monitor: обновление состояния нормативного мониторинга"
+          git push
+      - name: Задача на верификацию при изменениях
+        if: ${{ hashFiles('kb/monitor_alert.flag') != '' }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('kb/change_queue.json', 'utf8');
+            await github.rest.issues.create({
+              owner: context.repo.owner, repo: context.repo.repo,
+              title: 'Нормативный мониторинг: новые сигналы',
+              body: 'Требуется верификация в ветке norms-update:\n```json\n' + body.slice(0, 50000) + '\n```'
+            });

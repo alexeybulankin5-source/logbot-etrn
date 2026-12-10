@@ -1,0 +1,86 @@
+{
+ "_meta": {
+  "name": "monitor_state",
+  "version": "1.0.0"
+ },
+ "sources": {},
+ "norms": {
+  "FZ-259-8-1": {
+   "hash": "1bfa957efcda48c25ea7629c771fd52218908ce0c6cb7a13005d29614a8432f6",
+   "checked_at": "2026-12-10"
+  },
+  "FZ-259-8-3": {
+   "hash": "1bfa957efcda48c25ea7629c771fd52218908ce0c6cb7a13005d29614a8432f6",
+   "checked_at": "2026-12-10"
+  },
+  "FZ-259-8-5": {
+   "hash": "1bfa957efcda48c25ea7629c771fd52218908ce0c6cb7a13005d29614a8432f6",
+   "checked_at": "2026-12-10"
+  },
+  "FZ-140": {
+   "hash": "a6d16e7f820bc95cac1cffef4c1359e79df39bfc9cb0370039e91f97db7f3ccb",
+   "checked_at": "2026-12-10"
+  },
+  "MT-262": {
+   "hash": "5ea151c5d46427c349e766c98b2665cad6785b4f92191d7d2ef9b469fe85c576",
+   "checked_at": "2026-12-10"
+  },
+  "MT-262-P7": {
+   "hash": "a6d16e7f820bc95cac1cffef4c1359e79df39bfc9cb0370039e91f97db7f3ccb",
+   "checked_at": "2026-12-10"
+  },
+  "MT-391": {
+   "hash": "aae9c8f9651115f1249c3da9180c6d55a40f0d8e72d5cf8a38b438e0846da34e",
+   "checked_at": "2026-12-10"
+  },
+  "MT-115": {
+   "hash": "a5216b4bd49591488f0c712a7f317ef306656e3fdcbea3e7afe9e8ad4f1e134c",
+   "checked_at": "2026-12-10"
+  },
+  "FZ-87-2": {
+   "hash": "a5216b4bd49591488f0c712a7f317ef306656e3fdcbea3e7afe9e8ad4f1e134c",
+   "checked_at": "2026-12-10"
+  },
+  "PP-931": {
+   "hash": "63b78414c347002b3fe41a9953dc9265edc00d1af15abdbd096ae7a530a2c4b8",
+   "checked_at": "2026-12-10"
+  },
+  "FZ-520": {
+   "hash": "a6d16e7f820bc95cac1cffef4c1359e79df39bfc9cb0370039e91f97db7f3ccb",
+   "checked_at": "2026-12-10"
+  },
+  "RP-1855-R": {
+   "hash": "6ccbfd1140eab7e0f7346e05dae17b9d80e4e2284d32faafb2b72965eb28b099",
+   "checked_at": "2026-12-10"
+  },
+  "FNS-ED7-26-1065": {
+   "hash": "03d63284001c6c91273a9072c926af20bbfe7ca064b88760fa5e5c9681dafc58",
+   "checked_at": "2026-12-10"
+  },
+  "KOAP-11-14-3": {
+   "hash": "281c4b41e063a73551d49a6d890c0fb8fa9f70a9618d32021ac3428394092dfa",
+   "checked_at": "2026-12-10"
+  },
+  "KOAP-12-3": {
+   "hash": "281c4b41e063a73551d49a6d890c0fb8fa9f70a9618d32021ac3428394092dfa",
+   "checked_at": "2026-12-10"
+  },
+  "KOAP-12-21-1": {
+   "hash": "7723e999bc651a18dd0eb2bf57f9bd2b147f438384aa5a6f46691dfe62d044fa",
+   "checked_at": "2026-12-10"
+  },
+  "LET-FNS-EA-4-26-3976": {
+   "hash": "565bf04e7c163337740f1c19a39197567a57c138e41ca0c26396f01a270f20fe",
+   "checked_at": "2026-12-10"
+  },
+  "FNS-ED7-26-108": {
+   "hash": "6ed00aee8fb7302012dd78573624a7c6152beecf71a20f6d19c0bbba93da5831",
+   "checked_at": "2026-12-10"
+  },
+  "FNS-ED1-26-502": {
+   "hash": "14870cc8b73f8fb05eb35c37ed7dc842b700278abdddb4c267b5291c63ba1647",
+   "checked_at": "2026-12-10"
+  }
+ },
+ "notified": []
+}
