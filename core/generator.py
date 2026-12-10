@@ -604,4 +604,6 @@ def make_t1_form(form=None, date=None):
         for _k in list(_el.attrib):
             if _el.attrib[_k] == "" and _k in ("Имя", "Отчество"):
                 del _el.attrib[_k]
+        if _el.tag == "Тлф" and not (_el.text or "").strip():
+            _el.text = "не указан"
     return res

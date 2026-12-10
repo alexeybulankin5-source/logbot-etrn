@@ -107,6 +107,19 @@ with tab_g:
     vehicle = c2.text_input("Транспортное средство", "ГАЗель NEXT")
     driver = c1.text_input("Водитель", "Иванов И.И.")
     cargo = c2.text_input("Груз", "Паллеты с техникой, 12 мест")
+    with st.expander("Реквизиты участников, ТС и водительского удостоверения"):
+        c1, c2, c3 = st.columns(3)
+        inn_go = c1.text_input("ИНН грузоотправителя", "")
+        kpp_go = c1.text_input("КПП грузоотправителя", "")
+        inn_gp = c2.text_input("ИНН грузополучателя", "")
+        kpp_gp = c2.text_input("КПП грузополучателя", "")
+        inn_carr = c3.text_input("ИНН перевозчика", "")
+        kpp_carr = c3.text_input("КПП перевозчика", "")
+        c1, c2, c3 = st.columns(3)
+        vu_series = c1.text_input("Серия ВУ", "")
+        vu_num = c2.text_input("Номер ВУ", "")
+        vu_date = c3.text_input("Дата выдачи ВУ (ДД.ММ.ГГГГ)", "")
+        reg_num = st.text_input("Госномер ТС", "")
     c1, c2 = st.columns(2)
     contract_num = c1.text_input("Договор, номер", "Д-17")
     contract_date = c2.text_input("Договор, дата", "01.12.2026")
@@ -118,21 +131,38 @@ with tab_g:
         if not drv["name"]:
             st.error("Укажите ФИО подписанта полностью — схема требует атрибут «Имя».")
             st.stop()
+        errs = []
+        for label, val in (("ИНН грузоотправителя", inn_go), ("ИНН грузополучателя", inn_gp),
+                           ("ИНН перевозчика", inn_carr)):
+            if val.strip() and not re.fullmatch(r"\d{10}(\d{2})?", val.strip()):
+                errs.append(f"{label}: 10 или 12 цифр")
+        for label, val in (("КПП грузоотправителя", kpp_go), ("КПП грузополучателя", kpp_gp),
+                           ("КПП перевозчика", kpp_carr)):
+            if val.strip() and not re.fullmatch(r"\d{9}", val.strip()):
+                errs.append(f"{label}: 9 цифр")
+        if vu_num.strip() and not re.fullmatch(r"\d{6,12}", vu_num.strip()):
+            errs.append("Номер ВУ: от 6 до 12 цифр")
+        if vu_series.strip() and not re.fullmatch(r"[0-9А-ЯЁ]{2,4}", vu_series.strip()):
+            errs.append("Серия ВУ: 2–4 цифры или буквы")
+        if vu_date.strip() and not re.fullmatch(r"\d{2}\.\d{2}\.\d{4}", vu_date.strip()):
+            errs.append("Дата выдачи ВУ: формат ДД.ММ.ГГГГ")
+        if errs:
+            st.error("Проверьте реквизиты: " + "; ".join(errs))
+            st.stop()
         form = {
             "tn_num": contract_num, "tn_date": contract_date,
             "order_num": contract_num, "order_date": contract_date,
-            "go": {"name": consignor, "inn": "0000000000", "kpp": "000000000"},
-            "gp": {"name": consignee, "inn": "0000000000", "kpp": "000000000"},
-            "carrier": {"name": carrier, "inn": "0000000000", "kpp": "000000000"},
-            "driver": {**drv, "vu_num": "0000000000", "vu_series": "0000", "vu_date": "01.01.2026"},
+            "go": {"name": consignor, "inn": inn_go.strip() or "0000000000", "kpp": kpp_go.strip() or "000000000"},
+            "gp": {"name": consignee, "inn": inn_gp.strip() or "0000000000", "kpp": kpp_gp.strip() or "000000000"},
+            "carrier": {"name": carrier, "inn": inn_carr.strip() or "0000000000", "kpp": kpp_carr.strip() or "000000000"},
+            "driver": {**drv, "vu_num": vu_num.strip() or "0000000000", "vu_series": vu_series.strip() or "0000", "vu_date": vu_date.strip() or "01.01.2026"},
             "signatory": {**drv, "status": "1"},
             "cargo": _split_cargo(cargo),
-            "vehicle": {"reg": "А000АА00", "own_type": "1", "type": "Фургон",
+            "vehicle": {"reg": reg_num.strip() or "А000АА00", "own_type": "1", "type": "Фургон",
                         "brand": vehicle, "capacity": "1500", "capacity_pax": "10"},
             "addr_delivery": _parse_addr(unload_addr),
             "addr_loading": _parse_addr(load_addr),
             "loading_note": "Погрузка силами и средствами грузоотправителя",
-            "phones": ["", "", "", ""],
         }
         try:
             t1 = gen.make_t1_form(form, date=None)
