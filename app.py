@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """LogBot ЭТрН — веб-интерфейс (Streamlit)."""
-import sys, pathlib, io, re, zipfile
+import sys, pathlib, io, re, traceback, zipfile
 import streamlit as st
 from sentence_transformers import SentenceTransformer
 
@@ -115,6 +115,9 @@ with tab_g:
 
     if st.button("Собрать комплект", type="primary", key="btn_g"):
         drv = _split_fio(driver)
+        if not drv["name"]:
+            st.error("Укажите ФИО подписанта полностью — схема требует атрибут «Имя».")
+            st.stop()
         form = {
             "tn_num": contract_num, "tn_date": contract_date,
             "order_num": contract_num, "order_date": contract_date,
@@ -138,7 +141,7 @@ with tab_g:
             t3 = gen.make_t3(consignee, int(form["cargo"]["places"]), form=form)
             t4 = gen.make_t4(carrier, "", form=form)
         except Exception as ex:
-            st.error(f"Сборка не удалась: {ex}")
+            st.error(f"Сборка не удалась: {ex}\n{traceback.format_exc()}")
             st.stop()
         st.success(f"Комплект собран. Имя файла обмена: {fname[:60]}…")
 

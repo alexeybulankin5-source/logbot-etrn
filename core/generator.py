@@ -590,7 +590,7 @@ def make_t1_form(form=None, date=None):
     d = date or datetime.date.today()
     doc_date = d.strftime("%d.%m.%Y")
     drv = f["driver"]
-    who = f'{drv["surname"]} {drv["name"][0]}.{drv["patronymic"][0]}.'
+    who = f'{drv["surname"]} {drv["name"][:1]}.{drv["patronymic"][:1]}.'
     doc = make_t1(f["go"]["name"], f["gp"]["name"], f["carrier"]["name"],
                   f["vehicle"]["brand"], who,
                   f'{f["cargo"]["name"]}, {f["cargo"]["places"]} мест',
@@ -599,4 +599,9 @@ def make_t1_form(form=None, date=None):
                   f'{f["addr_delivery"]["city"]}, ул. {f["addr_delivery"]["street"]} {f["addr_delivery"]["house"]}',
                   date=d)
     pairs, tpairs = _form_pairs(f, doc_date)
-    return _apply(doc, pairs, tpairs)
+    res = _apply(doc, pairs, tpairs)
+    for _el in res.iter():
+        for _k in list(_el.attrib):
+            if _el.attrib[_k] == "" and _k in ("Имя", "Отчество"):
+                del _el.attrib[_k]
+    return res
