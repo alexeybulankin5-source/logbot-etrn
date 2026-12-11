@@ -210,3 +210,30 @@ with st.sidebar.expander("Диагностика нормативных исто
                 st.write(f"{_name}: **сбой** — {type(_e).__name__}")
         st.caption("HTTP 200 = источник доступен с серверов Streamlit; "
                    "timeout/451 = гео-ограничение, мониторинг нужен с российского IP")
+
+
+# ===== СИГНАЛЫ МОНИТОРИНГА ИЗМЕНЕНИЙ НОРМАТИВКИ (v1) =====
+import json as _json, pathlib as _pl
+_kb_dir = _pl.Path(__file__).resolve().parent / "kb"
+def _load(name, default):
+    try:
+        return _json.loads((_kb_dir / name).read_text(encoding="utf-8"))
+    except Exception:
+        return default
+_queue = _load("change_queue.json", [])
+_state = _load("monitor_state_manual.json", {})
+_last = ""
+for _s in _state.get("sources", {}).values():
+    if _s.get("checked_at", "") > _last:
+        _last = _s["checked_at"]
+with st.sidebar.expander(f"Сигналы мониторинга ({len(_queue)})"):
+    if _last:
+        st.caption(f"последняя сверка источников: {_last}")
+    if not _queue:
+        st.caption("Очередь пуста — изменений нормативки не зафиксировано.")
+    for _i, _it in enumerate(_queue, 1):
+        _who = _it.get("norm_id") or _it.get("source", "?")
+        st.write(f"{_i}. **{_who}** — {_it.get('reason', '')} ({_it.get('found_at', '')})")
+    st.caption("Сигналы создаёт ежемесячная сверка нормативных источников (Colab, ячейка 39б). "
+               "Обработанные записи удаляются из change_queue.json после обновления норм.")
+    st.caption("Проверить источники можно в блоке «Диагностика нормативных источников» выше.")
