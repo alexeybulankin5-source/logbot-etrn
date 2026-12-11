@@ -188,3 +188,25 @@ with tab_g:
 st.divider()
 st.caption("Ответы носят справочный характер и не являются юридической консультацией. "
            "Перед подписанием документов сверяйте реквизиты норм с актуальными редакциями.")
+
+
+# ===== ДИАГНОСТИКА НОРМАТИВНЫХ ИСТОЧНИКОВ (v1) =====
+with st.sidebar.expander("Диагностика нормативных источников"):
+    if st.button("Проверить доступность"):
+        import requests as _rq, datetime as _dt
+        _UA = {"User-Agent": "Mozilla/5.0 (compatible; LogBot-norm-monitor/1.0)"}
+        _targets = [
+            ("проверка сети (example.com)", "https://example.com"),
+            ("Минтранс ГИС ЭПД", "https://transport.gov.ru/gis-epd"),
+            ("Росавтотранс НПА", "https://rosavtotransport.ru/ru/activities/npa/pravo/"),
+            ("pravo.gov.ru (публикации)", "https://publication.pravo.gov.ru/"),
+        ]
+        st.caption(f"проверка {_dt.date.today()}, сервер Streamlit Cloud")
+        for _name, _url in _targets:
+            try:
+                _r = _rq.get(_url, headers=_UA, timeout=10)
+                st.write(f"{_name}: **HTTP {_r.status_code}**, {len(_r.content)} байт")
+            except Exception as _e:
+                st.write(f"{_name}: **сбой** — {type(_e).__name__}")
+        st.caption("HTTP 200 = источник доступен с серверов Streamlit; "
+                   "timeout/451 = гео-ограничение, мониторинг нужен с российского IP")
