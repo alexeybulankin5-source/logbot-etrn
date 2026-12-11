@@ -256,45 +256,73 @@ with st.sidebar.expander("📖 Как пользоваться"):
 
 
 
-# ===== КРАСИВЫЙ ИНТЕРФЕЙС: стили LOGBOT_CSS =====
+
+
+
+# ===== КРАСИВЫЙ ИНТЕРФЕЙС: триколорная тема LOGBOT_CSS =====
 st.markdown("""
 <style>
-    /* Общий фон и типографика */
-    .stApp { background: linear-gradient(180deg, #f7f9fc 0%, #eef2f7 100%); }
-    h1, h2, h3 { font-family: "Segoe UI", sans-serif; }
-    /* Шапка приложения */
-    .logbot-header {
-        background: linear-gradient(135deg, #1f4e8c 0%, #3d7bd6 100%);
-        color: #ffffff; border-radius: 0 0 16px 16px;
-        padding: 22px 28px; margin: -12px -12px 18px -12px;
+    /* Верхняя панель приложения — флаг РФ: белый, синий, красный */
+    header[data-testid="stHeader"] {
+        background: linear-gradient(to bottom,
+            #ffffff 0% 33%, #0039a6 33% 66%, #d52b1e 66% 100%) !important;
+        background-attachment: fixed;
     }
-    .logbot-header h1 { color: #ffffff; font-size: 1.6rem; margin: 0; }
-    .logbot-header p  { color: #dbe8ff; font-size: 0.95rem; margin: 4px 0 0 0; }
-    /* Карточки-метрики */
+    /* Общий фон */
+    .stApp { background: #f6f8fb; }
+    h1, h2, h3 { font-family: "Segoe UI", sans-serif; }
+    h1, h2 { color: #0039a6; }
+    /* Шапка: белая карточка с триколорной полосой снизу */
+    .logbot-header {
+        background: #ffffff; color: #0039a6;
+        border-radius: 0 0 16px 16px;
+        padding: 22px 28px 18px 28px; margin: -12px -12px 18px -12px;
+        box-shadow: 0 2px 8px rgba(0,57,166,0.10);
+        position: relative; overflow: hidden;
+    }
+    .logbot-header h1 { color: #0039a6; font-size: 1.6rem; margin: 0; }
+    .logbot-header p  { color: #44546c; font-size: 0.95rem; margin: 6px 0 6px 0; }
+    .logbot-header::after {
+        content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px;
+        background: linear-gradient(to bottom,
+            #ffffff 0% 33%, #0039a6 33% 66%, #d52b1e 66% 100%);
+    }
+    /* Карточки-метрики с синей полосой сверху */
     div[data-testid="stMetric"] {
-        background: #ffffff; border: 1px solid #e3e9f2; border-radius: 12px;
-        padding: 16px 18px; box-shadow: 0 1px 3px rgba(31,78,140,0.08);
+        background: #ffffff; border: 1px solid #dfe6f0; border-top: 4px solid #0039a6;
+        border-radius: 12px; padding: 16px 18px;
+        box-shadow: 0 1px 4px rgba(0,57,166,0.08);
     }
     div[data-testid="stMetricLabel"] p { color: #5a6b82; font-weight: 600; }
-    div[data-testid="stMetricValue"]  { color: #1f4e8c; }
+    div[data-testid="stMetricValue"]  { color: #0039a6; }
     /* Сайдбар */
     section[data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #ffffff 0%, #f2f6fb 100%);
-        border-right: 1px solid #e3e9f2;
+        background: linear-gradient(180deg, #ffffff 0%, #f2f6fc 100%);
+        border-right: 1px solid #dfe6f0;
     }
     section[data-testid="stSidebar"] .st-expander {
-        border: 1px solid #dfe7f2; border-radius: 10px;
+        border: 1px solid #c9d6ea; border-radius: 10px;
         background: #ffffff; padding: 4px 10px;
     }
-    /* Кнопки */
+    /* Кнопки: синие, при наведении — красные */
     .stButton > button {
-        background: #1f4e8c; color: #ffffff; border: none;
+        background: #0039a6; color: #ffffff; border: none;
         border-radius: 10px; padding: 8px 20px; font-weight: 600;
+        transition: background 0.2s ease;
     }
-    .stButton > button:hover { background: #3d7bd6; }
+    .stButton > button:hover { background: #d52b1e; }
     /* Таблицы и датафреймы */
     .stDataFrame, .stTable {
-        border: 1px solid #e3e9f2; border-radius: 10px; overflow: hidden;
+        border: 1px solid #dfe6f0; border-radius: 10px; overflow: hidden;
+    }
+    /* Поле ввода вопроса */
+    div[data-testid="stTextArea"] textarea,
+    div[data-testid="stTextInput"] input {
+        border: 1px solid #c9d6ea; border-radius: 10px;
+    }
+    div[data-testid="stTextArea"] textarea:focus,
+    div[data-testid="stTextInput"] input:focus {
+        border-color: #0039a6; box-shadow: 0 0 0 2px rgba(0,57,166,0.15);
     }
 </style>
 """, unsafe_allow_html=True)
