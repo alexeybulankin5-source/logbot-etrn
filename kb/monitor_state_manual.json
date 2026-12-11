@@ -1,0 +1,35 @@
+{
+ "_meta": {
+  "name": "monitor_state",
+  "version": "1.1.0",
+  "env": "manual"
+ },
+ "sources": {
+  "gis_epd_mintrans": {
+   "hash": "af4f76b06656e08f3b07a14e4ac555160b4b9ea84980d4a845260987a1c94c82",
+   "keywords_seen": [
+    "87-ФЗ",
+    "ГИС ЭПД",
+    "ЭТрН",
+    "оператор ИС ЭПД",
+    "перевозочные документы",
+    "транспортная накладная",
+    "экспедиторские документы"
+   ],
+   "checked_at": "2026-12-11"
+  },
+  "rosavtotrans_npa": {
+   "hash": "69ef6977dfbda38d42d25dd8bad9028381ef63365d2116121ae726189d0b96bc",
+   "keywords_seen": [
+    "приказ Минтранса"
+   ],
+   "checked_at": "2026-12-11"
+  },
+  "pravo_publication": {
+   "hash": "7bb1664c22bb1ace81a7c05354cfe4e935d6ea8432b570dadca69749a88d11b4",
+   "keywords_seen": [],
+   "checked_at": "2026-12-11"
+  }
+ },
+ "notified": []
+}
