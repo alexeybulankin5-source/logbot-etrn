@@ -16,6 +16,8 @@ jobs:
           python-version: "3.12"
       - run: pip install requests
       - run: python tools/monitor_norms.py
+        env:
+          MONITOR_ENV: github-actions
       - name: Обновить состояние мониторинга в репозитории
         run: |
           git config user.name "norm-bot"

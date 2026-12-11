@@ -1,19 +1,24 @@
 # -*- coding: utf-8 -*-
 """Нормативный мониторинг LogBot.
 Запуск: python tools/monitor_norms.py [--baseline]
-Первый запуск (--baseline) только фиксирует базу. Обычный запуск сверяет:
+Среда задаётся переменной окружения MONITOR_ENV (по умолчанию "local").
+У каждой среды СВОЙ файл состояния kb/monitor_state_<env>.json —
+хэши никогда не сравниваются между средами (устраняет шум Colab/GitHub).
+Обычный запуск сверяет:
  - хэш текста страницы каждого source_url из norms_base.json;
  - стоп-слова на страницах-наблюдении (новое слово -> сигнал);
  - истекающие valid_to (30 дней).
-Сигналы копятся в kb/change_queue.json (только необработанные).
+При недоступности источника состояние не обновляется (WARN, без сигналов).
+Сигналы копятся в kb/change_queue.json (общая для всех сред).
 Разбор очереди: правка нормбазы в ветке norms-update, затем удалить
 обработанные записи из change_queue.json коммитом-обоснованием.
 """
-import json, hashlib, pathlib, re, sys, datetime
+import json, hashlib, pathlib, re, sys, os, datetime
 import requests
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KB = ROOT / "kb"
+ENV = os.environ.get("MONITOR_ENV", "local")
 UA = {"User-Agent": "Mozilla/5.0 (compatible; LogBot-norm-monitor/1.0)"}
 TIMEOUT = 30
 
@@ -40,10 +45,11 @@ def fetch_text(url):
 def main():
     baseline = "--baseline" in sys.argv
     today = str(datetime.date.today())
-    sp = KB / "monitor_state.json"
+    sp = KB / f"monitor_state_{ENV}.json"
     qp = KB / "change_queue.json"
     state = json.loads(sp.read_text(encoding="utf-8")) if sp.exists() else {
-        "_meta": {"name": "monitor_state", "version": "1.0.0"}, "sources": {}, "norms": {}, "notified": []}
+        "_meta": {"name": "monitor_state", "version": "1.1.0", "env": ENV},
+        "sources": {}, "norms": {}, "notified": []}
     norms = json.loads((KB / "norms_base.json").read_text(encoding="utf-8"))["norms"]
     items, prev_queue = [], []
     if qp.exists():
@@ -54,7 +60,7 @@ def main():
         try:
             txt = fetch_text(src["url"])
         except Exception as ex:
-            print(f"WARN {src['id']}: не удалось получить ({ex})"); continue
+            print(f"WARN {src['id']}: не удалось получить ({type(ex).__name__})"); continue
         h = hashlib.sha256(txt.encode()).hexdigest()
         kw = sorted({k for k in WATCH_KEYWORDS if k.lower() in txt.lower()})
         prev = state["sources"].get(src["id"])
@@ -100,7 +106,7 @@ def main():
             items.append({"norm_id": n["norm_id"], "reason": f"valid_to истекает {vt} (через {days} дн.)",
                           "found_at": today})
 
-    # --- 4. дедуп против уже notifying ---
+    # --- 4. дедуп и запись ---
     def key(it): return json.dumps(it, sort_keys=True, ensure_ascii=False)
     known = set(state.get("notified", [])) | {key(i) for i in prev_queue}
     fresh_items = [i for i in items if key(i) not in known]
@@ -112,7 +118,7 @@ def main():
     (KB / "monitor_alert.flag").unlink(missing_ok=True)
     if fresh_items and not baseline:
         (KB / "monitor_alert.flag").write_text(today, encoding="utf-8")
-    print(f"итог: сигналов за прогон {len(fresh_items)}, в очереди {len(queue)}")
+    print(f"среда: {ENV}, сигналов за прогон {len(fresh_items)}, в очереди {len(queue)}")
     print("ИТОГ:", "BASELINE" if baseline else ("GREEN" if not fresh_items else f"CHANGES {len(fresh_items)}"))
 
 if __name__ == "__main__":
