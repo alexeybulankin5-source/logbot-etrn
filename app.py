@@ -237,3 +237,71 @@ with st.sidebar.expander(f"Сигналы мониторинга ({len(_queue)})
     st.caption("Сигналы создаёт ежемесячная сверка нормативных источников (Colab, ячейка 39б). "
                "Обработанные записи удаляются из change_queue.json после обновления норм.")
     st.caption("Проверить источники можно в блоке «Диагностика нормативных источников» выше.")
+
+
+# ===== ИНСТРУКЦИЯ МОДУЛЯ (сайдбар) =====
+with st.sidebar.expander("📖 Инструкция: как работать с модулем"):
+    st.markdown("""
+**1. Задайте вопрос боту.**
+Формулируйте как в жизни: «перевожу груз из Владимира в Казань, нужна ли электронная транспортная накладная?». Бот ответит по нормам из базы и покажет, на какие НПА опирается.
+
+**2. Если ответ ссылается на норму** — в ответе видно `norm_id`, документ и пункт. Проверитьоригинал первоисточник можно по `source_url` из базы.
+
+**3. Сигналы мониторинга** (ниже в сайдбаре) показывают, что изменилось в нормативке. Если счётчик больше нуля — загляните внутрь: там перечень сигналов с датами.
+
+**4. Ежемесячная рутина (для владельца модуля):**
+- 1-го числа сохранить три страницы госсайтов (Ctrl+S, «только HTML»);
+- запустить в Colab ячейку 39б — сверку с baseline;
+- при сигналах обновить нормы в `kb/norms_base.json` (ветка `norms-update`),
+  обработанные записи удалить из `kb/change_queue.json`;
+- закоммитить и запушить — приложение обновится само.
+
+**5. Диагностика нормативных источников** — технический блок: показывает, отвечают ли госсайты из текущей среды. Из зарубежных облаков они недоступны (451/таймаут) — это норма, сверка идёт вручную через Colab.
+
+**6. Сроки действия норм.** У записей базы есть `valid_to`. Воркер GitHub Actions ежедневно напоминает об истекающих сроках — следите за Issue в репозитории.
+""")
+    st.caption("Последнее обновление инструкции: 2026-12-11")
+
+
+# ===== КРАСИВЫЙ ИНТЕРФЕЙС: стили LOGBOT_CSS =====
+st.markdown("""
+<style>
+    /* Общий фон и типографика */
+    .stApp { background: linear-gradient(180deg, #f7f9fc 0%, #eef2f7 100%); }
+    h1, h2, h3 { font-family: "Segoe UI", sans-serif; }
+    /* Шапка приложения */
+    .logbot-header {
+        background: linear-gradient(135deg, #1f4e8c 0%, #3d7bd6 100%);
+        color: #ffffff; border-radius: 0 0 16px 16px;
+        padding: 22px 28px; margin: -12px -12px 18px -12px;
+    }
+    .logbot-header h1 { color: #ffffff; font-size: 1.6rem; margin: 0; }
+    .logbot-header p  { color: #dbe8ff; font-size: 0.95rem; margin: 4px 0 0 0; }
+    /* Карточки-метрики */
+    div[data-testid="stMetric"] {
+        background: #ffffff; border: 1px solid #e3e9f2; border-radius: 12px;
+        padding: 16px 18px; box-shadow: 0 1px 3px rgba(31,78,140,0.08);
+    }
+    div[data-testid="stMetricLabel"] p { color: #5a6b82; font-weight: 600; }
+    div[data-testid="stMetricValue"]  { color: #1f4e8c; }
+    /* Сайдбар */
+    section[data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #ffffff 0%, #f2f6fb 100%);
+        border-right: 1px solid #e3e9f2;
+    }
+    section[data-testid="stSidebar"] .st-expander {
+        border: 1px solid #dfe7f2; border-radius: 10px;
+        background: #ffffff; padding: 4px 10px;
+    }
+    /* Кнопки */
+    .stButton > button {
+        background: #1f4e8c; color: #ffffff; border: none;
+        border-radius: 10px; padding: 8px 20px; font-weight: 600;
+    }
+    .stButton > button:hover { background: #3d7bd6; }
+    /* Таблицы и датафреймы */
+    .stDataFrame, .stTable {
+        border: 1px solid #e3e9f2; border-radius: 10px; overflow: hidden;
+    }
+</style>
+""", unsafe_allow_html=True)
