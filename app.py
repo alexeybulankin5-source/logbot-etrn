@@ -162,9 +162,19 @@ with tab_g:
         import json as _json, urllib.request as _urllib, uuid as _uuid
         st.markdown("**🔍 Автопоиск ID по ИНН** — сервис ОФД Маркет (edo.ofdru.ru). "
                     "Первые 100 проверок бесплатны, далее по тарифу; данные справочные.")
+        _parol = ""
+        try:
+            _kod = st.secrets.get("SEARCH_CODE", "")
+        except Exception:
+            _kod = ""
+        if _kod:
+            _parol = (st.text_input("Пароль автопоиска (выдаётся владельцем проекта)",
+                                    type="password", key="search_pass") or "").strip()
         _inn = (st.text_input("ИНН контрагента (10 или 12 цифр)", key="inn_search") or "").strip()
         if st.button("Найти ID и оператора по ИНН", key="btn_edo_search"):
-            if not _inn.isdigit() or len(_inn) not in (10, 12):
+            if _kod and _parol != _kod:
+                st.error("Автопоиск защищён паролем доступа. Введите пароль в поле выше — его выдаёт владелец проекта.")
+            elif not _inn.isdigit() or len(_inn) not in (10, 12):
                 st.error("ИНН должен содержать 10 или 12 цифр.")
             else:
                 try:
