@@ -11,6 +11,22 @@ from core.answering import Answerer
 from core.generator import Generator
 
 st.set_page_config(page_title="LogBot ЭТрН", page_icon="🚚", layout="wide")
+
+# ===== КОД ДОСТУПА К ПРИЛОЖЕНИЮ =====
+_APP_CODE = st.secrets.get("APP_CODE", "")
+if _APP_CODE:
+    if st.session_state.get("_access_ok") != _APP_CODE:
+        st.title("ЛогБот")
+        st.markdown("Приложение защищено. Введите код доступа, выданный владельцем проекта.")
+        _code = st.text_input("Код доступа", type="password")
+        if st.button("Войти"):
+            if _code == _APP_CODE:
+                st.session_state["_access_ok"] = _APP_CODE
+                st.rerun()
+            else:
+                st.error("Неверный код. Запросите его у владельца проекта.")
+        st.stop()
+# ===== КОНЕЦ БЛОКА ДОСТУПА =====
 st.title("LogBot ЭТрН")
 st.caption("Ассистент по электронным перевозочным документам. Каждый вердикт несёт реквизиты нормы (NormTrace). "
            "Система не подписывает документы и не заменяет аккредитованного оператора ИС ЭПД.")
