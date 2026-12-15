@@ -159,6 +159,60 @@ with tab_g:
                     st.caption(f"Префикс ID {_label} не входит в список известных операторов — сверьте формат в личном кабинете.")
         if id_gos.strip() and id_perev.strip() and id_gos.strip() == id_perev.strip():
             st.error("ID перевозчика совпадает с ID грузоотправителя — при самоперевозке нужна вторая учётная запись ЭДО.")
+        import json as _json, urllib.request as _urllib, uuid as _uuid
+        st.markdown("**🔍 Автопоиск ID по ИНН** — сервис ОФД Маркет (edo.ofdru.ru). "
+                    "Первые 100 проверок бесплатны, далее по тарифу; данные справочные.")
+        _inn = (st.text_input("ИНН контрагента (10 или 12 цифр)", key="inn_search") or "").strip()
+        if st.button("Найти ID и оператора по ИНН", key="btn_edo_search"):
+            if not _inn.isdigit() or len(_inn) not in (10, 12):
+                st.error("ИНН должен содержать 10 или 12 цифр.")
+            else:
+                try:
+                    _klyuch = st.secrets["OFDRU_KEY"]
+                except Exception:
+                    _klyuch = None
+                if not _klyuch:
+                    st.warning("Ключ OFDRU_KEY не задан в Secrets — заполните поля ID вручную или из профиля.")
+                else:
+                    try:
+                        _zapros = _urllib.Request(
+                            "https://edo.ofdru.ru/api/v1/proverka?inn=" + _inn,
+                            headers={"Authorization": "Bearer " + _klyuch,
+                                     "Idempotency-Key": str(_uuid.uuid4()),
+                                     "Accept": "application/json"})
+                        with _urllib.urlopen(_zapros, timeout=30) as _otvet:
+                            _dannye = _json.loads(_otvet.read().decode("utf-8"))
+                    except Exception as _e:
+                        st.warning(f"Сервис не ответил ({_e}). Заполните ID вручную или из профиля.")
+                    else:
+                        if _dannye.get("stage") == "error":
+                            st.warning(f"Сервис вернул отказ: {_dannye.get(chr(107)+chr(111)+chr(100))}. Заполните ID вручную.")
+                        elif not _dannye.get("nayden"):
+                            st.info("Действующий ЭДО у этого ИНН не найден. Уточните идентификатор у контрагента.")
+                        else:
+                            _podr = _dannye.get("podrobno") or []
+                            if not _podr:
+                                st.info("Запись найдена, но идентификаторы не заполнены в справочнике.")
+                            else:
+                                _varianty = [
+                                    f"{e.get('id', '')} — {e.get('operator') or 'оператор не определён'}"
+                                    + (" (основной)" if e.get("osnovnoy") else "")
+                                    for e in _podr
+                                ]
+                                _vibor = st.radio("Найденные идентификаторы:", _varianty, key="edo_choice")
+                                _kuda = st.radio("Куда подставить:",
+                                                 ("Грузоотправитель", "Перевозчик", "Грузополучатель"),
+                                                 key="edo_target")
+                                _id_izbr = _podr[_varianty.index(_vibor)].get("id", "")
+                                def _ustanovit(idpolja=_kuda, idznach=_id_izbr):
+                                    _karta = {"Грузоотправитель": "id_gos",
+                                              "Перевозчик": "id_perev",
+                                              "Грузополучатель": "id_gpol"}
+                                    st.session_state[_karta[idpolja]] = idznach
+                                st.button("Подставить в поле", key="btn_edo_set", on_click=_ustanovit)
+                                st.caption(f"Найдено: {_dannye.get('nazvanie') or 'название не получено'}. "
+                                           "Данные справочные — сверяйте ID с оператором. Это ID ЭДО "
+                                           "(бухгалтерские документы); для ЭПД уточните у оператора из реестра «ГосЛог».")
         st.caption("Если поля пустые — заполните файл kb/edo_ids.json в проекте, и при следующем запуске значения подставятся автоматически.")
     c1, c2 = st.columns(2)
     contract_num = c1.text_input("Договор, номер", "Д-17")
